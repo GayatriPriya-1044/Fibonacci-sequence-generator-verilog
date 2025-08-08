@@ -1,0 +1,44 @@
+`timescale 1ns/1ps
+
+module fibonacci_tb;
+    reg clk;
+    reg enable;
+    wire [7:0] fib_out;
+    wire overflow;
+    integer n;
+
+    // Instantiate the Fibonacci Generator
+    fibonacci_generator dut (
+        .clk(clk),
+        .enable(enable),
+        .fib_out(fib_out),
+        .overflow(overflow)
+    );
+
+    // Clock generation: 10ns period
+    always #5 clk = ~clk;
+
+    // Stimulus generation and monitoring
+    initial begin
+        // Initialize signals
+        $dumpfile("fibonacci_waveform.vcd"); // For waveform viewing
+        $dumpvars(0, fibonacci_tb);
+
+        clk = 0;
+        enable = 0; // Initially disable
+        #10;
+
+        // Apply reset to initialize all signals properly
+        enable = 1; // Enable the Fibonacci generator
+        #10; // Wait a bit for initialization
+
+        // Generate first 20 Fibonacci numbers
+      for (n = 1; n < 20; n = n + 1) begin
+            @(posedge clk);
+            $display("Fibonacci(%0d) = %0d, Overflow: %b", n, fib_out, overflow);
+        end
+
+        $finish;
+    end
+endmodule
+

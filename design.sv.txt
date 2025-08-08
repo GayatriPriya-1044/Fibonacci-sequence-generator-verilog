@@ -1,0 +1,113 @@
+`timescale 1ns/1ps
+
+// 1. D Flip-Flop with Enable
+module d_flipflop_enable (
+    input wire clk,
+    input wire enable,
+    input wire D,
+    output reg Q
+);
+    always @(posedge clk) begin
+        if (enable)
+            Q <= D;
+    end
+endmodule
+
+// 2. 8-bit Register
+module register_8bit (
+    input wire clk,
+    input wire enable,
+    input wire [7:0] A,
+    output wire [7:0] B
+);
+    genvar i;
+    generate
+        for (i = 0; i < 8; i = i + 1) begin : reg_loop
+            d_flipflop_enable dff (
+                .clk(clk),
+                .enable(enable),
+                .D(A[i]),
+                .Q(B[i])
+            );
+        end
+    endgenerate
+endmodule
+
+// 3. Full Adder
+module full_adder (
+    input wire A,
+    input wire B,
+    input wire Cin,
+    output wire Sum,
+    output wire Cout
+);
+    assign {Cout, Sum} = A + B + Cin;
+endmodule
+
+// 4. 8-bit Ripple Carry Adder
+module ripple_adder_8bit (
+    input wire [7:0] A,
+    input wire [7:0] B,
+    input wire Cin,
+    output wire [7:0] Sum,
+    output wire Cout
+);
+    wire [7:0] carry;
+    genvar i;
+    generate
+        for (i = 0; i < 8; i = i + 1) begin : adder_loop
+            if (i == 0) begin
+                full_adder fa (
+                    .A(A[i]),
+                    .B(B[i]),
+                    .Cin(Cin),
+                    .Sum(Sum[i]),
+                    .Cout(carry[i])
+                );
+            end else begin
+                full_adder fa (
+                    .A(A[i]),
+                    .B(B[i]),
+                    .Cin(carry[i - 1]),
+                    .Sum(Sum[i]),
+                    .Cout(carry[i])
+                );
+            end
+        end
+    endgenerate
+    assign Cout = carry[7];
+endmodule
+
+// 5. Fibonacci Generator
+module fibonacci_generator (
+    input wire clk,
+    input wire enable,
+    output reg [7:0] fib_out,
+    output reg overflow
+);
+    reg [7:0] reg1 = 8'd0; // First number
+    reg [7:0] reg2 = 8'd1; // Second number
+    wire [7:0] next_fib;
+    wire carry_out;
+
+    ripple_adder_8bit adder (
+        .A(reg1),
+        .B(reg2),
+        .Cin(1'b0),
+        .Sum(next_fib),
+        .Cout(carry_out)
+    );
+
+    always @(posedge clk) begin
+        if (enable) begin
+            if (carry_out || next_fib > 8'hFF) begin
+                overflow <= 1'b1; // Overflow detected
+            end else begin
+                overflow <= 1'b0; // Reset overflow if within range
+            end
+            reg1 <= reg2;         // Update registers regardless of overflow
+            reg2 <= next_fib;
+            fib_out <= reg2;
+        end
+    end
+endmodule
